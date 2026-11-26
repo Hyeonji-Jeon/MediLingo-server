@@ -1,0 +1,10 @@
+.env
+.env.*
+/.translation-usage/
+
+*.exe
+
+credentials.json
+service-account*.json
+
+*.log
