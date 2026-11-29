@@ -3,6 +3,8 @@
 /.translation-usage/
 
 *.exe
+*.test
+/medilingo
 
 credentials.json
 service-account*.json

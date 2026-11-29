@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"strings"
 	"time"
@@ -21,16 +22,6 @@ const (
 	CardTranslationsTable = "card_translations"
 )
 
-type CRUD interface {
-	Create() error
-	Read() error
-	Update() error
-	Delete() error
-	ConvertVoToDao(any) error
-	ConvertDaoToVo() (any, error)
-	ConvertDaoToVoWithTotalCount() (any, error)
-}
-
 func InitDatabase() error {
 	host := strings.TrimSpace(os.Getenv("DB_HOST"))
 	port := strings.TrimSpace(os.Getenv("DB_PORT"))
@@ -44,9 +35,18 @@ func InitDatabase() error {
 		return fmt.Errorf("DB_HOST, DB_USER and DB_NAME are required")
 	}
 
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-		user, password, host, port, dbname,
+	dsn := fmt.Sprintf("%s:%s@tcp(%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
+		user, password, net.JoinHostPort(host, port), dbname,
 	)
+	maxIdle, maxOpen := 100, 1024
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("DB_MODE"))) {
+	case "", "mariadb":
+	case "tidb":
+		dsn += "&tls=true&timeout=5s"
+		maxIdle, maxOpen = 2, 8
+	default:
+		return fmt.Errorf("DB_MODE must be mariadb or tidb")
+	}
 
 	var db *gorm.DB
 	var err error
@@ -60,12 +60,10 @@ func InitDatabase() error {
 			break
 		}
 
-		//log.WriteLogMessage("DB 연결 실패 : " + err.Error())
 		time.Sleep(2 * time.Second)
 	}
 
 	if err != nil {
-		//log.WriteLogMessage("Error " + err.Error())
 		return err
 	}
 
@@ -74,8 +72,8 @@ func InitDatabase() error {
 		return err
 	}
 
-	sqlDb.SetMaxIdleConns(100)
-	sqlDb.SetMaxOpenConns(1024)
+	sqlDb.SetMaxIdleConns(maxIdle)
+	sqlDb.SetMaxOpenConns(maxOpen)
 
 	sqlDb.SetConnMaxIdleTime(time.Minute)
 	sqlDb.SetConnMaxLifetime(time.Hour)
@@ -91,32 +89,4 @@ func GetDBInstance() (*gorm.DB, context.CancelFunc) {
 	tx := dbConn.WithContext(ctx)
 
 	return tx, cancelFunc
-}
-
-func Insert(crud CRUD) error {
-	return crud.Create()
-}
-
-func Select(crud CRUD) error {
-	return crud.Read()
-}
-
-func Update(crud CRUD) error {
-	return crud.Update()
-}
-
-func Delete(crud CRUD) error {
-	return crud.Delete()
-}
-
-func ConvertVoToDao(crud CRUD, data any) error {
-	return crud.ConvertVoToDao(data)
-}
-
-func ConvertDaoToVo(crud CRUD) (any, error) {
-	return crud.ConvertDaoToVo()
-}
-
-func ConvertDaoToVoWithTotalCount(crud CRUD) (any, error) {
-	return crud.ConvertDaoToVoWithTotalCount()
 }

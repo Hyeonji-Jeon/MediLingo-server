@@ -96,6 +96,7 @@ func Save(id int, request vo.CardRequest) (vo.CardDetailResponse, error) {
 				return err
 			}
 			values["card_id"] = id
+			values["reg_at"] = time.Now().Unix()
 			if err := tx.Table(database.CardDetailsTable).Create(values).Error; err != nil {
 				return err
 			}

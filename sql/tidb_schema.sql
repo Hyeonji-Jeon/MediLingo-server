@@ -1,0 +1,49 @@
+-- TiDB Cloud Starter (MySQL compatible). Use only on an empty target database.
+-- Complete the TIDB_IMPORT.md preflight first. Seed rows preserve the MariaDB values.
+SET NAMES utf8mb4;
+
+CREATE TABLE card_templates (
+    template_id INT NOT NULL,
+    template_name VARCHAR(100) NOT NULL,
+    template_key VARCHAR(100) DEFAULT NULL,
+    active_yn TINYINT NOT NULL,
+    reg_at BIGINT NOT NULL,
+    mod_at BIGINT DEFAULT NULL,
+    PRIMARY KEY (template_id),
+    UNIQUE KEY uk_card_templates_template_key (template_key),
+    CONSTRAINT chk_card_templates_active_yn CHECK (active_yn IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+CREATE TABLE card_details (
+    card_id INT NOT NULL,
+    template_id INT NOT NULL,
+    medi_name VARCHAR(100) NOT NULL,
+    category VARCHAR(100) DEFAULT NULL,
+    capacity VARCHAR(100) DEFAULT NULL,
+    price INT NOT NULL,
+    description_ko VARCHAR(500) NOT NULL,
+    width DECIMAL(6,2) NOT NULL,
+    height DECIMAL(6,2) NOT NULL,
+    reg_at BIGINT NOT NULL,
+    mod_at BIGINT DEFAULT NULL,
+    PRIMARY KEY (card_id),
+    KEY fk_card_details_template (template_id),
+    CONSTRAINT fk_card_details_template FOREIGN KEY (template_id) REFERENCES card_templates (template_id)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+CREATE TABLE card_translations (
+    translation_id INT NOT NULL,
+    card_id INT NOT NULL,
+    language_code INT NOT NULL,
+    description VARCHAR(500) NOT NULL,
+    PRIMARY KEY (translation_id),
+    KEY fk_card_translations_card (card_id),
+    CONSTRAINT fk_card_translations_card FOREIGN KEY (card_id) REFERENCES card_details (card_id),
+    CONSTRAINT chk_card_translations_language_code CHECK (language_code IN (0, 1, 2))
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+INSERT INTO card_templates (template_id, template_name, template_key, active_yn, reg_at, mod_at)
+VALUES
+    (1, '청록 헤더형', 'shelf-teal', 1, 1795691455, NULL),
+    (2, '코랄 중앙형', 'shelf-coral', 1, 1795691455, NULL),
+    (3, '네이비 가격표형', 'shelf-navy', 1, 1795691455, NULL);
