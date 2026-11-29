@@ -58,6 +58,7 @@ func TestRenderRoutes(t *testing.T) {
 
 func TestSessionAndDisabledTranslation(t *testing.T) {
 	t.Setenv("RENDER", "true")
+	t.Setenv("TRANSLATION_ENABLED", "")
 	t.Setenv("API_PROXY_TOKEN", "test-proxy-token")
 	t.Setenv("AUTH_PASSWORD_HASH", "$2a$12$000000000000000000000.0000000000000000000000000000000")
 	t.Setenv("AUTH_SESSION_KEY", strings.Repeat("A", 43))

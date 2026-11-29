@@ -37,15 +37,17 @@ Render Dashboard의 Environment에 입력한다. 저장소, Cloudflare 공개 �
 | `DB_NAME` | `medilingo` |
 | `CORS_ALLOWED_ORIGINS` | 직접 교차 출처 호출이 필요한 경우에만 실제 HTTPS Origin을 쉼표로 구분해 입력한다. 경로와 끝 슬래시는 제외한다. 동일 출처 프록시에서는 보통 비워도 된다. |
 | `TRANSLATION_PROVIDER` | Google 번역 활성화 시 `google` |
+| `TRANSLATION_ENABLED` | 운영 기본값 `false`. 사용량 테이블과 설정을 확인한 뒤 별도 승인 시에만 `true`. |
 | `GOOGLE_TRANSLATE_API_KEY` | Google Cloud Translation API로 제한한 서버 전용 키 |
-| `GOOGLE_TRANSLATE_MONTHLY_LIMIT` | 활성화 시 앱 한도 `450000` |
-| `GOOGLE_TRANSLATE_USAGE_DIR` | 현재 파일 기반 카운터 경로. Render Free의 로컬 파일은 휘발성이므로 월간 제한이 재시작과 절전 후 유지되지 않는다. |
+| `GOOGLE_TRANSLATE_MONTHLY_LIMIT` | 기본 450,000자. 1~450,000 범위에서 낮출 수 있다. 사용량은 TiDB에 기록한다. |
 | `API_PROXY_TOKEN` | Pages Functions의 동명 Secret과 일치하는 긴 랜덤 서버 간 토큰 |
 | `AUTH_PASSWORD_HASH`, `AUTH_SESSION_KEY` | 로컬에서 `go run ./cmd/auth-config`로 생성한다. Render에만 해시·서명 키를 등록한다. |
 
-Render의 기본 `RENDER=true` 환경에서는 디자인·카드·번역 API가 서버 간 토큰과 7일 사용자 세션을 모두 요구한다. 번역은 인증 후에도 HTTP 503이며 공급자를 호출하지 않는다. 배포 전에 [TiDB 로그인 시도 제한 SQL](sql/TIDB_LOGIN_ATTEMPTS.md)을 적용한다. 제한 저장소를 사용할 수 없으면 새 로그인은 HTTP 503을 반환한다.
+Render의 기본 `RENDER=true` 환경에서는 디자인·카드·번역 API가 서버 간 토큰과 7일 사용자 세션을 모두 요구한다. 운영 번역은 기본 비활성이며, 활성화 시에도 `TRANSLATION_PROVIDER=google`, `DB_MODE=tidb`, 유효한 키와 한도 설정이 필요하다. TiDB 사용량 커밋이 실패하면 HTTP 503을 반환한다. 배포 전에 [TiDB 로그인 시도 제한 SQL](sql/TIDB_LOGIN_ATTEMPTS.md)을 적용한다. 제한 저장소를 사용할 수 없으면 새 로그인은 HTTP 503을 반환한다.
 
 [Render 기본 환경변수](https://render.com/docs/environment-variables) · [Render Free 파일시스템](https://render.com/docs/free) · [Google Translation 할당량](https://docs.cloud.google.com/translate/quotas)
+
+운영 번역 활성화 전 [TiDB 월별 사용량 SQL](sql/TIDB_TRANSLATION_MONTHLY_USAGE.md)을 적용한다.
 
 ## 공개 전 확인
 

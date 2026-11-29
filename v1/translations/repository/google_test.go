@@ -5,11 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -30,7 +29,17 @@ func TestGooglePlainTextAndMonthlyLimit(t *testing.T) {
 	}))
 	defer server.Close()
 
-	budget := monthlyBudget{directory: t.TempDir(), limit: 9}
+	used := 0
+	budget := monthlyBudget{limit: 9, write: func(_ context.Context, _ string, _ int64, characters, limit int) error {
+		if characters != 9 {
+			t.Fatalf("expected 9 code points across three languages, got %d", characters)
+		}
+		if used+characters > limit {
+			return ErrMonthlyLimit
+		}
+		used += characters
+		return nil
+	}}
 	translator := GoogleTranslator{key: "mock-key", endpoint: server.URL, client: server.Client(), budget: budget}
 	result, err := translator.Translate(context.Background(), "약 💊")
 	if err != nil || result["en"] != "en" || result["zh"] != "zh-CN" || result["ja"] != "ja" {
@@ -54,48 +63,91 @@ func TestGooglePlainTextAndMonthlyLimit(t *testing.T) {
 	}
 }
 
-func TestMonthlyBudgetPersistsAndResetsInPacificTime(t *testing.T) {
-	directory := t.TempDir()
+func TestMonthlyBudgetUsesPacificMonth(t *testing.T) {
 	before := time.Date(2026, 2, 1, 7, 58, 0, 0, time.UTC)
-	budget := monthlyBudget{directory: directory, limit: 10}
-	if err := budget.reserve(before, 10); err != nil {
+	var months []string
+	budget := monthlyBudget{limit: 10, write: func(_ context.Context, month string, _ int64, _, _ int) error {
+		months = append(months, month)
+		return nil
+	}}
+	ctx := context.Background()
+	if err := budget.reserve(ctx, before, 10); err != nil {
 		t.Fatal(err)
 	}
-	restarted := monthlyBudget{directory: directory, limit: 10}
-	if err := restarted.reserve(before, 1); !errors.Is(err, ErrMonthlyLimit) {
-		t.Fatalf("expected persisted limit, got %v", err)
+	if err := budget.reserve(ctx, before.Add(90*time.Second), 1); !errors.Is(err, ErrUsageUnavailable) {
+		t.Fatalf("expected month-boundary block, got %v", err)
 	}
-	if err := restarted.reserve(before.Add(3*time.Minute), 10); err != nil {
-		t.Fatalf("new Pacific month did not reset the budget: %v", err)
+	if err := budget.reserve(ctx, before.Add(3*time.Minute), 10); err != nil {
+		t.Fatal(err)
+	}
+	if len(months) != 2 || months[0] != "2026-01" || months[1] != "2026-02" {
+		t.Fatalf("unexpected monthly rows: %v", months)
 	}
 }
 
-func TestMonthlyBudgetConcurrentReservationsAndCorruption(t *testing.T) {
-	directory := t.TempDir()
-	now := time.Date(2026, 2, 10, 10, 0, 0, 0, time.UTC)
-	budget := monthlyBudget{directory: directory, limit: 5}
-	var wg sync.WaitGroup
-	results := make(chan error, 10)
-	for i := 0; i < cap(results); i++ {
-		wg.Go(func() { results <- budget.reserve(now, 1) })
-	}
-	wg.Wait()
-	close(results)
-	accepted := 0
-	for err := range results {
-		if err == nil {
-			accepted++
-		} else if !errors.Is(err, ErrMonthlyLimit) {
-			t.Fatal(err)
+func TestGoogleProviderFailureKeepsReservation(t *testing.T) {
+	for _, timeout := range []bool{false, true} {
+		var calls atomic.Int32
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			if timeout {
+				_, _ = io.Copy(io.Discard, r.Body)
+				<-r.Context().Done()
+				return
+			}
+			w.WriteHeader(http.StatusBadGateway)
+		}))
+		client := server.Client()
+		client.Timeout = 100 * time.Millisecond
+		used := 0
+		translator := GoogleTranslator{key: "test-key", endpoint: server.URL, client: client,
+			budget: monthlyBudget{limit: 3, write: func(_ context.Context, _ string, _ int64, chars, limit int) error {
+				if used+chars > limit {
+					return ErrMonthlyLimit
+				}
+				used += chars
+				return nil
+			}}}
+		_, err := translator.Translate(context.Background(), "약")
+		_, next := translator.Translate(context.Background(), "약")
+		server.Close()
+		if err == nil || (timeout && !errors.Is(err, context.DeadlineExceeded)) ||
+			!errors.Is(next, ErrMonthlyLimit) || used != 3 || calls.Load() != 1 {
+			t.Fatalf("failed request changed the reservation: err=%v, next=%v, used=%d, calls=%d", err, next, used, calls.Load())
 		}
 	}
-	if accepted != 5 {
-		t.Fatalf("expected 5 reservations, got %d", accepted)
+}
+
+func TestGoogleStorageErrorPreventsAnyProviderCall(t *testing.T) {
+	var called atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called.Store(true)
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer server.Close()
+	translator := GoogleTranslator{key: "test-key", endpoint: server.URL, client: server.Client(),
+		budget: monthlyBudget{limit: 9, write: func(context.Context, string, int64, int, int) error {
+			return ErrUsageUnavailable
+		}}}
+	if _, err := translator.Translate(context.Background(), "약"); !errors.Is(err, ErrUsageUnavailable) || called.Load() {
+		t.Fatalf("storage failure must stop before Google: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(directory, "2026-02.usage"), []byte("2\n1"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := budget.reserve(now, 1); !errors.Is(err, ErrUsageUnavailable) {
-		t.Fatalf("expected corrupted ledger to block requests, got %v", err)
+}
+
+func TestGoogleMonthlyLimitConfiguration(t *testing.T) {
+	t.Setenv("GOOGLE_TRANSLATE_API_KEY", "test-key")
+	for _, tc := range []struct {
+		value string
+		want  int
+	}{{"", 450_000}, {"100", 100}, {"450000", 450_000}, {"450001", 0}, {"0", 0}} {
+		t.Setenv("GOOGLE_TRANSLATE_MONTHLY_LIMIT", tc.value)
+		translator, err := NewGoogleTranslator()
+		if tc.want == 0 {
+			if !errors.Is(err, ErrNotConfigured) {
+				t.Fatalf("expected invalid limit for %q, got %v", tc.value, err)
+			}
+		} else if err != nil || translator.budget.limit != tc.want {
+			t.Fatalf("wrong limit for %q: %d, %v", tc.value, translator.budget.limit, err)
+		}
 	}
 }

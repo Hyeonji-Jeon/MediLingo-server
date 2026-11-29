@@ -50,6 +50,15 @@ CREATE TABLE login_attempts (
     KEY idx_login_attempts_expires_at (expires_at)
 ) ENGINE=InnoDB;
 
+CREATE TABLE translation_monthly_usage (
+    provider VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    usage_month CHAR(7) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    reserved_chars BIGINT UNSIGNED NOT NULL,
+    reg_at BIGINT NOT NULL,
+    mod_at BIGINT NOT NULL,
+    PRIMARY KEY (provider, usage_month)
+) ENGINE=InnoDB;
+
 INSERT INTO card_templates (template_id, template_name, template_key, active_yn, reg_at, mod_at)
 VALUES
     (1, '청록 헤더형', 'shelf-teal', 1, 1795691455, NULL),

@@ -20,6 +20,10 @@ func Translate(c *gin.Context) {
 		return
 	}
 	result, err := service.Translate(c.Request.Context(), request)
+	respondTranslation(c, result, err)
+}
+
+func respondTranslation(c *gin.Context, result vo.TranslationResponse, err error) {
 	switch {
 	case err == nil:
 		c.JSON(http.StatusOK, response.CreateResponse(codes.SUCCESS, result))

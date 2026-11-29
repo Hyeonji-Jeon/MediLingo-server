@@ -13,6 +13,7 @@ import (
 	cardRouter "medilingo/backend/v1/cards/router"
 	templateRouter "medilingo/backend/v1/templates/router"
 	translationController "medilingo/backend/v1/translations/controller"
+	translationRepository "medilingo/backend/v1/translations/repository"
 )
 
 func Init(r *gin.Engine) {
@@ -42,13 +43,27 @@ func Init(r *gin.Engine) {
 	templateRouter.Init(api)
 	cardRouter.Init(api)
 	if render {
-		api.POST("/card/translation", func(c *gin.Context) {
-			c.JSON(http.StatusServiceUnavailable,
-				response.CreateResponse(codes.ERROR, gin.H{"message": "자동 번역은 아직 사용할 수 없습니다."}))
-		})
+		api.POST("/card/translation", renderTranslationHandler())
 	} else {
 		api.POST("/card/translation", requireAPIToken(false,
 			strings.TrimSpace(os.Getenv("TRANSLATION_ACCESS_TOKEN"))), translationController.Translate)
+	}
+}
+
+func renderTranslationHandler() gin.HandlerFunc {
+	message := "자동 번역은 아직 사용할 수 없습니다."
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("TRANSLATION_ENABLED")), "true") {
+		if strings.EqualFold(strings.TrimSpace(os.Getenv("TRANSLATION_PROVIDER")), "google") &&
+			strings.EqualFold(strings.TrimSpace(os.Getenv("DB_MODE")), "tidb") {
+			if _, err := translationRepository.NewGoogleTranslator(); err == nil {
+				return translationController.Translate
+			}
+		}
+		message = "서버에 번역 서비스 설정이 필요합니다"
+	}
+	return func(c *gin.Context) {
+		c.JSON(http.StatusServiceUnavailable,
+			response.CreateResponse(codes.ERROR, gin.H{"message": message}))
 	}
 }
 

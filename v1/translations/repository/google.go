@@ -16,7 +16,6 @@ import (
 
 const googleEndpoint = "https://translation.googleapis.com/language/translate/v2"
 const googleTimeout = 45 * time.Second
-const freeMonthlyCharacters = 500_000
 
 var googleClient = &http.Client{
 	Timeout: googleTimeout,
@@ -37,21 +36,17 @@ func NewGoogleTranslator() (GoogleTranslator, error) {
 	if key == "" {
 		return GoogleTranslator{}, ErrNotConfigured
 	}
-	limit := freeMonthlyCharacters
+	limit := maxMonthlyCharacters
 	if configured := strings.TrimSpace(os.Getenv("GOOGLE_TRANSLATE_MONTHLY_LIMIT")); configured != "" {
 		value, err := strconv.Atoi(configured)
-		if err != nil || value < 1 || value > freeMonthlyCharacters {
+		if err != nil || value < 1 || value > maxMonthlyCharacters {
 			return GoogleTranslator{}, ErrNotConfigured
 		}
 		limit = value
 	}
-	directory := strings.TrimSpace(os.Getenv("GOOGLE_TRANSLATE_USAGE_DIR"))
-	if directory == "" {
-		directory = ".translation-usage"
-	}
 	return GoogleTranslator{
 		key: key, endpoint: googleEndpoint, client: googleClient,
-		budget: monthlyBudget{directory: directory, limit: limit},
+		budget: monthlyBudget{limit: limit, write: writeMonthlyUsage},
 	}, nil
 }
 
@@ -65,7 +60,7 @@ func (g GoogleTranslator) Translate(ctx context.Context, source string) (map[str
 	now := time.Now()
 	ctx, cancel := context.WithDeadline(ctx, now.Add(googleTimeout))
 	defer cancel()
-	if err := g.budget.reserve(now, utf8.RuneCountInString(source)*len(targets)); err != nil {
+	if err := g.budget.reserve(ctx, now, utf8.RuneCountInString(source)*len(targets)); err != nil {
 		return nil, err
 	}
 
