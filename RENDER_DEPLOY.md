@@ -40,18 +40,18 @@ Render Dashboard의 Environment에 입력한다. 저장소, Cloudflare 공개 �
 | `GOOGLE_TRANSLATE_API_KEY` | Google Cloud Translation API로 제한한 서버 전용 키 |
 | `GOOGLE_TRANSLATE_MONTHLY_LIMIT` | 활성화 시 앱 한도 `450000` |
 | `GOOGLE_TRANSLATE_USAGE_DIR` | 현재 파일 기반 카운터 경로. Render Free의 로컬 파일은 휘발성이므로 월간 제한이 재시작과 절전 후 유지되지 않는다. |
-| `TRANSLATION_ACCESS_TOKEN` | 인증된 서버 간 프록시를 연결할 때만 설정하는 별도의 긴 랜덤 토큰 |
+| `API_PROXY_TOKEN` | Pages Functions의 동명 Secret과 일치하는 긴 랜덤 서버 간 토큰 |
+| `AUTH_PASSWORD_HASH`, `AUTH_SESSION_KEY` | 로컬에서 `go run ./cmd/auth-config`로 생성한다. Render에만 해시·서명 키를 등록한다. |
 
-Render의 기본 `RENDER=true` 환경에서 번역 토큰을 비워 두면 모든 번역 요청이 HTTP 401로 막힌다. 토큰을 설정하더라도 `Authorization: Bearer <token>`이 일치하는 요청만 번역 공급자에 도달한다. 초기 공개 테스트에서는 번역 토큰과 Google 키를 등록하지 않는다. Google 쪽 할당량을 보수적으로 설정하고, 재시작에도 누적되는 월간 사용량 저장 방식이 준비된 뒤 번역을 활성화한다.
+Render의 기본 `RENDER=true` 환경에서는 디자인·카드·번역 API가 서버 간 토큰과 7일 사용자 세션을 모두 요구한다. 번역은 인증 후에도 HTTP 503이며 공급자를 호출하지 않는다. 배포 전에 [TiDB 로그인 시도 제한 SQL](sql/TIDB_LOGIN_ATTEMPTS.md)을 적용한다. 제한 저장소를 사용할 수 없으면 새 로그인은 HTTP 503을 반환한다.
 
 [Render 기본 환경변수](https://render.com/docs/environment-variables) · [Render Free 파일시스템](https://render.com/docs/free) · [Google Translation 할당량](https://docs.cloud.google.com/translate/quotas)
 
 ## 공개 전 확인
 
 - 현재 프런트엔드는 상대 경로 `/api/medilingo/v1`을 호출한다. Cloudflare Pages에서 사용하려면 해당 경로를 Render로 전달하는 동일 출처 서버 프록시가 필요하다. CORS 설정만으로는 요청이 Render에 도착하지 않는다.
-- 약국에서 자동 번역을 사용하려면 프록시가 먼저 약사 또는 허용된 사용자를 인증하고 그 후 서버에서 번역 토큰을 첨부해야 한다. 공개 사용자에게 프록시로 번역을 호출할 수 있게 해 두면 Render의 토큰을 숨겨도 비용을 제어할 수 없다.
-- 기존 카드·템플릿 API에는 사용자 인증이 없다. Render 주소에 직접 접근하면 카드 조회·등록·수정·삭제가 가능하므로 실제 저장 데이터를 사용하는 공개 전환은 해당 API의 직접 접근까지 보호한 뒤 진행한다. CORS는 브라우저 정책이며 직접 HTTP 호출의 인증 수단이 아니다.
-- 첫 배포 후 `/healthz`의 200, 토큰 없는 번역 요청의 401을 확인한다. Free 인스턴스는 유휴 상태에서 절전되므로 첫 요청이 지연될 수 있다.
+- Pages 프록시에서 사용자 인증 방식과 허용 사용자를 설정한 후 연결한다. 토큰을 공개 프런트엔드 변수나 브라우저에 넣지 않는다.
+- 첫 배포 후 `/healthz`의 200, 토큰 없는 디자인·카드·번역 요청의 401을 확인한다. Free 인스턴스는 유휴 상태에서 절전되므로 첫 요청이 지연될 수 있다.
 
 ```powershell
 curl.exe -i https://YOUR-SERVICE.onrender.com/healthz

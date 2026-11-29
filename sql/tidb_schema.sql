@@ -42,6 +42,14 @@ CREATE TABLE card_translations (
     CONSTRAINT chk_card_translations_language_code CHECK (language_code IN (0, 1, 2))
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 
+CREATE TABLE login_attempts (
+    attempt_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    attempt_count INT UNSIGNED NOT NULL,
+    expires_at BIGINT NOT NULL,
+    PRIMARY KEY (attempt_key),
+    KEY idx_login_attempts_expires_at (expires_at)
+) ENGINE=InnoDB;
+
 INSERT INTO card_templates (template_id, template_name, template_key, active_yn, reg_at, mod_at)
 VALUES
     (1, '청록 헤더형', 'shelf-teal', 1, 1795691455, NULL),

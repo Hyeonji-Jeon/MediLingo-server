@@ -20,6 +20,8 @@ func Init(r *gin.Engine) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 	api := r.Group("/api/medilingo/v1")
+	render := os.Getenv("RENDER") == "true"
+	proxyToken := strings.TrimSpace(os.Getenv("API_PROXY_TOKEN"))
 	if origins := strings.TrimSpace(os.Getenv("CORS_ALLOWED_ORIGINS")); origins != "" {
 		api.Use(allowOrigins(origins))
 		api.OPTIONS("/*path", func(c *gin.Context) {
@@ -28,16 +30,32 @@ func Init(r *gin.Engine) {
 			c.Status(http.StatusNoContent)
 		})
 	}
+	api.Use(requireAPIToken(render, proxyToken))
+	if render {
+		auth := newSharedLogin(newLoginAttempts().reserve)
+		api.Use(auth.requireSession)
+		authRoutes := r.Group("/internal/auth", requireAPIToken(true, proxyToken))
+		authRoutes.POST("/login", auth.login)
+		authRoutes.GET("/session", auth.requireSession, func(c *gin.Context) { c.Status(http.StatusNoContent) })
+		authRoutes.POST("/logout", func(c *gin.Context) { setSession(c, "", -1) })
+	}
 	templateRouter.Init(api)
 	cardRouter.Init(api)
-	api.POST("/card/translation", requireTranslationToken(os.Getenv("RENDER") == "true",
-		strings.TrimSpace(os.Getenv("TRANSLATION_ACCESS_TOKEN"))), translationController.Translate)
+	if render {
+		api.POST("/card/translation", func(c *gin.Context) {
+			c.JSON(http.StatusServiceUnavailable,
+				response.CreateResponse(codes.ERROR, gin.H{"message": "자동 번역은 아직 사용할 수 없습니다."}))
+		})
+	} else {
+		api.POST("/card/translation", requireAPIToken(false,
+			strings.TrimSpace(os.Getenv("TRANSLATION_ACCESS_TOKEN"))), translationController.Translate)
+	}
 }
 
-func requireTranslationToken(render bool, token string) gin.HandlerFunc {
+func requireAPIToken(required bool, token string) gin.HandlerFunc {
 	expected := sha256.Sum256([]byte(token))
 	return func(c *gin.Context) {
-		if !render && token == "" {
+		if !required && token == "" {
 			return
 		}
 		scheme, value, found := strings.Cut(c.GetHeader("Authorization"), " ")
@@ -46,7 +64,7 @@ func requireTranslationToken(render bool, token string) gin.HandlerFunc {
 			subtle.ConstantTimeCompare(expected[:], actual[:]) != 1 {
 			c.Header("WWW-Authenticate", "Bearer")
 			c.AbortWithStatusJSON(http.StatusUnauthorized,
-				response.CreateResponse(codes.ERROR, gin.H{"message": "번역 요청에 인증이 필요합니다."}))
+				response.CreateResponse(codes.ERROR, gin.H{"message": "API 요청에 인증이 필요합니다."}))
 		}
 	}
 }
