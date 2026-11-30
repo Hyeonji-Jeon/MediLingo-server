@@ -40,14 +40,18 @@ func validCard(request vo.CardRequest) bool {
 	if request.TemplateID == nil || *request.TemplateID <= 0 ||
 		request.MediName == nil || strings.TrimSpace(*request.MediName) == "" || !withinLength(request.MediName, 100) ||
 		request.Price == nil || *request.Price < 0 || *request.Price > math.MaxInt32 ||
+		(request.DiscountPrice != nil && (*request.DiscountPrice < math.MinInt32 || *request.DiscountPrice > math.MaxInt32)) ||
 		request.DescriptionKo == nil || !withinLength(request.DescriptionKo, 500) ||
-		!withinLength(request.Capacity, 100) || !withinLength(request.Category, 100) ||
+		!withinLength(request.Quantity, 100) || !withinLength(request.Capacity, 100) ||
 		!validDimension(request.Width, 190) || !validDimension(request.Height, 277) ||
 		request.Translations == nil || len(request.Translations) > 3 {
 		return false
 	}
 	var seen [3]bool
 	for _, item := range request.Translations {
+		if item.DisplayYn != nil && *item.DisplayYn != 0 && *item.DisplayYn != 1 {
+			return false
+		}
 		if item.LanguageCode == nil || *item.LanguageCode < 0 || *item.LanguageCode >= len(seen) ||
 			item.Description == nil || !withinLength(item.Description, 500) ||
 			strings.TrimSpace(*item.Description) == "" || seen[*item.LanguageCode] {

@@ -6,16 +6,16 @@ import (
 	"errors"
 	"math"
 	"math/big"
+	"medilingo/backend/common/database"
+	"medilingo/backend/v1/cards/model/dao"
+	"medilingo/backend/v1/cards/model/vo"
+	translationDao "medilingo/backend/v1/translations/model/dao"
 	"strings"
 	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
-	"medilingo/backend/common/database"
-	"medilingo/backend/v1/cards/model/dao"
-	"medilingo/backend/v1/cards/model/vo"
-	translationDao "medilingo/backend/v1/translations/model/dao"
 )
 
 var ErrTemplate = errors.New("card template unavailable")
@@ -51,13 +51,14 @@ func readDetail(db *gorm.DB, id int) (vo.CardDetailResponse, error) {
 		return vo.CardDetailResponse{}, err
 	}
 	translations := make([]vo.Translation, 0)
-	if err := db.Table(database.CardTranslationsTable).Select("language_code", "description").
+	if err := db.Table(database.CardTranslationsTable).Select("language_code", "description", "display_yn").
 		Where("card_id = ?", id).Order("language_code").Find(&translations).Error; err != nil {
 		return vo.CardDetailResponse{}, err
 	}
 	return vo.CardDetailResponse{
-		CardID: row.CardID, TemplateID: row.TemplateID, MediName: row.MediName, Category: row.Category,
-		Capacity: row.Capacity, Price: row.Price, DescriptionKo: row.DesciptionKo,
+		CardID: row.CardID, TemplateID: row.TemplateID, MediName: row.MediName,
+		Quantity: row.Quantity, Capacity: row.Capacity, Price: row.Price,
+		DiscountPrice: row.DiscountPrice, DescriptionKo: row.DesciptionKo,
 		Width: row.Width, Height: row.Height, Translations: translations, RegAt: row.RegAt, ModAt: row.ModAt,
 	}, nil
 }
@@ -86,8 +87,14 @@ func Save(id int, request vo.CardRequest) (vo.CardDetailResponse, error) {
 		}
 		values := map[string]any{
 			"template_id": request.TemplateID, "medi_name": request.MediName,
-			"category": request.Category, "capacity": request.Capacity, "price": request.Price,
+			"capacity": request.Capacity, "price": request.Price,
 			"description_ko": request.DescriptionKo, "width": request.Width, "height": request.Height,
+		}
+		if request.QuantityProvided || request.Quantity != nil {
+			values["quantity"] = request.Quantity
+		}
+		if request.DiscountPriceProvided || request.DiscountPrice != nil {
+			values["discount_price"] = request.DiscountPrice
 		}
 		if id == 0 {
 			var err error
@@ -136,6 +143,17 @@ func newCardID(tx *gorm.DB) (int, error) {
 }
 
 func replaceTranslations(tx *gorm.DB, id int, translations []vo.Translation) error {
+	var previous []translationDao.CardTranslations
+	if len(translations) > 0 {
+		if err := tx.Table(database.CardTranslationsTable).Select("language_code", "display_yn").
+			Where("card_id = ?", id).Find(&previous).Error; err != nil {
+			return err
+		}
+	}
+	displayByLanguage := make(map[int]int, len(previous))
+	for _, row := range previous {
+		displayByLanguage[*row.LanguageCode] = *row.DisplayYn
+	}
 	if err := tx.Table(database.CardTranslationsTable).Where("card_id = ?", id).Delete(&translationDao.CardTranslations{}).Error; err != nil {
 		return err
 	}
@@ -148,8 +166,16 @@ func replaceTranslations(tx *gorm.DB, id int, translations []vo.Translation) err
 	}
 	rows := make([]map[string]any, 0, len(translations))
 	for index, translation := range translations {
+		display := 1
+		if existing, ok := displayByLanguage[*translation.LanguageCode]; ok {
+			display = existing
+		}
+		if translation.DisplayYn != nil {
+			display = *translation.DisplayYn
+		}
 		rows = append(rows, map[string]any{"translation_id": next + index, "card_id": id,
-			"language_code": translation.LanguageCode, "description": translation.Description})
+			"language_code": translation.LanguageCode, "description": translation.Description,
+			"display_yn": display})
 	}
 	return tx.Table(database.CardTranslationsTable).Create(&rows).Error
 }

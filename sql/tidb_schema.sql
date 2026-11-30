@@ -19,8 +19,10 @@ CREATE TABLE card_details (
     template_id INT NOT NULL,
     medi_name VARCHAR(100) NOT NULL,
     category VARCHAR(100) DEFAULT NULL,
+    quantity VARCHAR(100) NULL DEFAULT NULL,
     capacity VARCHAR(100) DEFAULT NULL,
     price INT NOT NULL,
+    discount_price INT NULL DEFAULT NULL,
     description_ko VARCHAR(500) NOT NULL,
     width DECIMAL(6,2) NOT NULL,
     height DECIMAL(6,2) NOT NULL,
@@ -36,10 +38,12 @@ CREATE TABLE card_translations (
     card_id INT NOT NULL,
     language_code INT NOT NULL,
     description VARCHAR(500) NOT NULL,
+    display_yn INT NOT NULL DEFAULT 1 COMMENT '표시여부 (0: 미사용, 1: 사용)',
     PRIMARY KEY (translation_id),
     KEY fk_card_translations_card (card_id),
     CONSTRAINT fk_card_translations_card FOREIGN KEY (card_id) REFERENCES card_details (card_id),
-    CONSTRAINT chk_card_translations_language_code CHECK (language_code IN (0, 1, 2))
+    CONSTRAINT chk_card_translations_language_code CHECK (language_code IN (0, 1, 2)),
+    CONSTRAINT chk_display_yn CHECK (display_yn IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 
 CREATE TABLE login_attempts (
