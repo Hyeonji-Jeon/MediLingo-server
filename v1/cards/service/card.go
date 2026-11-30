@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"medilingo/backend/common/database"
 	"medilingo/backend/v1/cards/model/vo"
 	"medilingo/backend/v1/cards/repository"
 )
@@ -37,6 +38,10 @@ func Delete(id int) error {
 }
 
 func validCard(request vo.CardRequest) bool {
+	if request.KoDisplayYn == nil && request.KoDisplayYnProvided ||
+		request.KoDisplayYn != nil && *request.KoDisplayYn != database.KoDisplayEnabled && *request.KoDisplayYn != database.KoDisplayDisabled {
+		return false
+	}
 	if request.TemplateID == nil || *request.TemplateID <= 0 ||
 		request.MediName == nil || strings.TrimSpace(*request.MediName) == "" || !withinLength(request.MediName, 100) ||
 		request.Price == nil || *request.Price < 0 || *request.Price > math.MaxInt32 ||

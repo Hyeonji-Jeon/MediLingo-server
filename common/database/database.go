@@ -20,6 +20,9 @@ const (
 	CardDetailsTable      = "card_details"
 	CardTemplatesTable    = "card_templates"
 	CardTranslationsTable = "card_translations"
+	KoDisplayYnColumn     = "ko_display_yn"
+	KoDisplayDisabled     = 0
+	KoDisplayEnabled      = 1
 )
 
 func InitDatabase() error {

@@ -24,13 +24,15 @@ CREATE TABLE card_details (
     price INT NOT NULL,
     discount_price INT NULL DEFAULT NULL,
     description_ko VARCHAR(500) NOT NULL,
+    ko_display_yn INT NOT NULL DEFAULT 1 COMMENT '한국어 표시여부 (0: 미사용, 1: 사용)',
     width DECIMAL(6,2) NOT NULL,
     height DECIMAL(6,2) NOT NULL,
     reg_at BIGINT NOT NULL,
     mod_at BIGINT DEFAULT NULL,
     PRIMARY KEY (card_id),
     KEY fk_card_details_template (template_id),
-    CONSTRAINT fk_card_details_template FOREIGN KEY (template_id) REFERENCES card_templates (template_id)
+    CONSTRAINT fk_card_details_template FOREIGN KEY (template_id) REFERENCES card_templates (template_id),
+    CONSTRAINT chk_ko_display_yn CHECK (ko_display_yn IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 
 CREATE TABLE card_translations (

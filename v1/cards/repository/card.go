@@ -59,7 +59,8 @@ func readDetail(db *gorm.DB, id int) (vo.CardDetailResponse, error) {
 		CardID: row.CardID, TemplateID: row.TemplateID, MediName: row.MediName,
 		Quantity: row.Quantity, Capacity: row.Capacity, Price: row.Price,
 		DiscountPrice: row.DiscountPrice, DescriptionKo: row.DesciptionKo,
-		Width: row.Width, Height: row.Height, Translations: translations, RegAt: row.RegAt, ModAt: row.ModAt,
+		KoDisplayYn: row.KoDisplayYn,
+		Width:       row.Width, Height: row.Height, Translations: translations, RegAt: row.RegAt, ModAt: row.ModAt,
 	}, nil
 }
 
@@ -95,6 +96,11 @@ func Save(id int, request vo.CardRequest) (vo.CardDetailResponse, error) {
 		}
 		if request.DiscountPriceProvided || request.DiscountPrice != nil {
 			values["discount_price"] = request.DiscountPrice
+		}
+		if request.KoDisplayYn != nil {
+			values[database.KoDisplayYnColumn] = *request.KoDisplayYn
+		} else if id == 0 {
+			values[database.KoDisplayYnColumn] = database.KoDisplayEnabled
 		}
 		if id == 0 {
 			var err error

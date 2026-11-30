@@ -11,6 +11,7 @@ type (
 		Price         *int     `gorm:"column:price"`
 		DiscountPrice *int     `gorm:"column:discount_price"`
 		DesciptionKo  *string  `gorm:"column:description_ko"`
+		KoDisplayYn   int      `gorm:"column:ko_display_yn"`
 		Width         *float64 `gorm:"column:width"`
 		Height        *float64 `gorm:"column:height"`
 		RegAt         *int64   `gorm:"column:reg_at;->"`

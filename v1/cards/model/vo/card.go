@@ -24,6 +24,7 @@ type (
 		Price         *int          `json:"price"`
 		DiscountPrice *int          `json:"discountPrice"`
 		DescriptionKo *string       `json:"descriptionKo"`
+		KoDisplayYn   int           `json:"koDisplayYn"`
 		Width         *float64      `json:"width"`
 		Height        *float64      `json:"height"`
 		Translations  []Translation `json:"translations"`
@@ -45,11 +46,13 @@ type (
 		Price                 *int          `json:"price"`
 		DiscountPrice         *int          `json:"discountPrice"`
 		DescriptionKo         *string       `json:"descriptionKo"`
+		KoDisplayYn           *int          `json:"koDisplayYn"`
 		Width                 *float64      `json:"width"`
 		Height                *float64      `json:"height"`
 		Translations          []Translation `json:"translations"`
 		QuantityProvided      bool          `json:"-"`
 		DiscountPriceProvided bool          `json:"-"`
+		KoDisplayYnProvided   bool          `json:"-"`
 	}
 )
 
@@ -60,6 +63,7 @@ func (request *CardRequest) UnmarshalJSON(data []byte) error {
 		*cardRequest
 		Quantity      json.RawMessage `json:"quantity"`
 		DiscountPrice json.RawMessage `json:"discountPrice"`
+		KoDisplayYn   json.RawMessage `json:"koDisplayYn"`
 	}{cardRequest: &decoded}
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
@@ -73,6 +77,12 @@ func (request *CardRequest) UnmarshalJSON(data []byte) error {
 	if fields.DiscountPrice != nil {
 		decoded.DiscountPriceProvided = true
 		if err := json.Unmarshal(fields.DiscountPrice, &decoded.DiscountPrice); err != nil {
+			return err
+		}
+	}
+	if fields.KoDisplayYn != nil {
+		decoded.KoDisplayYnProvided = true
+		if err := json.Unmarshal(fields.KoDisplayYn, &decoded.KoDisplayYn); err != nil {
 			return err
 		}
 	}
