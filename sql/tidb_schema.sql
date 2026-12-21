@@ -69,4 +69,6 @@ INSERT INTO card_templates (template_id, template_name, template_key, active_yn,
 VALUES
     (1, '청록 헤더형', 'shelf-teal', 1, 1795691455, NULL),
     (2, '코랄 중앙형', 'shelf-coral', 1, 1795691455, NULL),
-    (3, '네이비 가격표형', 'shelf-navy', 1, 1795691455, NULL);
+    (3, '네이비 가격표형', 'shelf-navy', 1, 1795691455, NULL),
+    (4, '분홍 헤더형', 'shelf-pink', 1, UNIX_TIMESTAMP(), NULL),
+    (5, '주황 헤더형', 'shelf-orange', 1, UNIX_TIMESTAMP(), NULL);

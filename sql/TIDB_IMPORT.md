@@ -33,7 +33,7 @@ SELECT template_id, template_name, template_key, active_yn, reg_at, mod_at
 FROM card_templates ORDER BY template_id;
 ```
 
-기본 디자인은 `1 / shelf-teal`, `2 / shelf-coral`, `3 / shelf-navy`이고 모두 활성 상태다. 원래 등록 시각은 `1795691455`이며 수정 시각은 `NULL`이다. 두 CHECK와 두 외래 키가 정의에 남아 있는지 확인한다. 테스트 대상으로 범위를 제한해 잘못된 활성 값이나 언어 코드, 존재하지 않는 부모 ID의 입력이 거부되는지도 검증한다.
+신규 DB의 기본 디자인은 `1 / shelf-teal`, `2 / shelf-coral`, `3 / shelf-navy`, `4 / shelf-pink`, `5 / shelf-orange`이며 모두 활성 상태다. 앞 세 디자인의 등록 시각은 `1795691455`이고, 분홍·주황 헤더형은 등록 시점의 시간을 사용한다. 기존 DB에서는 `seed_shelf_templates.sql`로 누락된 디자인을 추가하며 ID는 달라질 수 있다. 두 CHECK와 두 외래 키가 정의에 남아 있는지 확인한다. 테스트 대상으로 범위를 제한해 잘못된 활성 값이나 언어 코드, 존재하지 않는 부모 ID의 입력이 거부되는지도 검증한다.
 
 새 카드의 `reg_at`과 카드 수정 시 `mod_at`은 Go Repository에서 Unix 초로 기록한다. 템플릿 등록을 SQL로 수행하면 `reg_at`을 직접 지정하고, 수정할 때는 같은 UPDATE에서 `mod_at = UNIX_TIMESTAMP()`를 설정한다. 기존 MariaDB에 있는 시각 기본값과 트리거는 그대로 사용 가능하다.
 
